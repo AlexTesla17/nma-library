@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>NMA Library</title>
+<script>
+// GitHub Pages shows this for unknown addresses: send people to the library, keeping any ?lib= link.
+var base = location.pathname.split('/').slice(0, 2).join('/') + '/';
+if (location.hostname.indexOf('github.io') < 0 || location.pathname.split('/').length < 3) base = '/';
+location.replace(base + location.search + location.hash);
+</script></head>
+<body style="font:16px system-ui;background:#071a36;color:#fff;padding:40px">Opening the library… <a style="color:#29a8e0" href="./">Go to the library</a></body></html>

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.17/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.17",
+  "version": "1.0.0",
+  "id": "REPLACE-WITH-A-NEW-GUID",
+  "developer": {
+    "name": "REPLACE-WITH-YOUR-ORGANISATION",
+    "websiteUrl": "https://REPLACE-WITH-YOUR-SITE/",
+    "privacyUrl": "https://REPLACE-WITH-YOUR-SITE/",
+    "termsOfUseUrl": "https://REPLACE-WITH-YOUR-SITE/"
+  },
+  "name": {"short": "Folio Library", "full": "Folio Library"},
+  "description": {"short": "Your PDFs as books on a shelf", "full": "A bookshelf of PDFs from a OneDrive folder. Pick a book and read it with real page turns."},
+  "icons": {"color": "color.png", "outline": "outline.png"},
+  "accentColor": "#071A36",
+  "staticTabs": [
+    {"entityId": "library", "name": "Library", "contentUrl": "https://REPLACE-WITH-YOUR-SITE/", "websiteUrl": "https://REPLACE-WITH-YOUR-SITE/", "scopes": ["personal"]}
+  ],
+  "permissions": ["identity"],
+  "validDomains": ["REPLACE-WITH-YOUR-SITE-DOMAIN", "login.microsoftonline.com"]
+}
