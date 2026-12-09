@@ -141,6 +141,13 @@ body.lib-on .lib{display:block}
 .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:70;background:#0d1210;border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:none;align-items:center;gap:12px;box-shadow:0 12px 30px rgba(0,0,0,.45);max-width:calc(100vw - 24px)}
 .toast.on{display:flex}
 .toast button{height:36px;padding:0 12px;border-radius:8px;border:0;background:var(--acc);color:#1b0f0a;font-weight:600;cursor:pointer;white-space:nowrap}
+.vwr{position:fixed;inset:0;z-index:70;background:#06213f;display:none;grid-template-rows:auto 1fr}
+.vwr.on{display:grid}
+.vbar{display:flex;align-items:center;gap:12px;padding:8px 12px;color:#fff}
+.vbar .back{display:inline-flex;color:#fff}
+.vbar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.vbar .pbtn{display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}
+.vwr iframe{width:100%;height:100%;border:0;background:#fff}
 .dlg{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.55);display:none;place-items:center;padding:16px}
 .dlg.on{display:grid}
 .dlg>div{background:#141b18;border:1px solid var(--line);border-radius:16px;padding:20px 22px;max-width:420px;display:grid;gap:14px}
@@ -314,6 +321,7 @@ input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to r
   <div class="lfoot"><span id="lstat">Your shelf</span><span id="lnote">Click a book to take it off the shelf and read it.</span></div>
 </section>
 <div class="flyp" id="flyp"><span id="flym">Opening</span><div class="lbar"><i id="flyb"></i></div></div>
+<div class="vwr" id="vwr" role="dialog" aria-modal="true" aria-labelledby="vwt"><div class="vbar"><button class="back" id="vback"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Library</button><span id="vwt"></span><a id="vtab" class="pbtn" target="_blank" rel="noopener">Open in new tab</a></div><iframe id="vfr" title="Book" allow="fullscreen"></iframe></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tact" hidden></button></div>
 <div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgh"><div><h2 id="dlgh">Remove this book?</h2><p id="dlgp"></p><div class="row"><button id="dno">Keep it</button><button class="danger" id="dyes">Remove</button></div></div></div>
 <div class="dlg" id="pdlg" role="dialog" aria-modal="true" aria-labelledby="pdh"><div><h2 id="pdh">Choose your library folder</h2><div class="pcrumb"><button id="pup">Up</button><span id="pcrumb">OneDrive</span></div><p id="pmsg"></p><ul id="plist"></ul><div class="row"><button id="pcancel">Cancel</button><button class="danger" id="puse" disabled>Use this folder</button></div></div></div>
@@ -339,6 +347,7 @@ input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to r
   </dl>
 </div>
 <script src="config.js"></script>
+<script src="books.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.39.0/lib/msal-browser.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -885,7 +894,8 @@ function renderShelf() {
   // state panels sit over the empty shelves
   const old = lib.querySelector('.panel'); if (old) old.remove();
   let p = null;
-  if (!CFG.clientId) { p = panel('One step before your library opens', 'Add the Microsoft app ID to config.js (see GITHUB-PAGES.md). When you register the app, use this exact address as the redirect URI: ' + siteUrl(), 'Copy this address', async () => { try { await navigator.clipboard.writeText(siteUrl()); toast('Address copied.'); } catch (e) { toast(siteUrl(), null, null, 12000); } }, 'Open a PDF from this device', () => $('file').click()); }
+  if (linkMode) { if (!L.books.length) p = panel('No books on the shelves yet', 'Add each book\'s open OneDrive link to books.js on GitHub (ADD-BOOKS.md shows how). They appear here a minute after you save.'); else if (!list.length && q) p = panel('No books match "' + L.q.trim() + '"', 'Try another word, or look on All books.', 'Clear search', () => { $('lq').value = ''; L.q = ''; renderShelf(); }); }
+  else if (!CFG.clientId) { p = panel('One step before your library opens', 'Add the Microsoft app ID to config.js (see GITHUB-PAGES.md). When you register the app, use this exact address as the redirect URI: ' + siteUrl(), 'Copy this address', async () => { try { await navigator.clipboard.writeText(siteUrl()); toast('Address copied.'); } catch (e) { toast(siteUrl(), null, null, 12000); } }, 'Open a PDF from this device', () => $('file').click()); }
   else if (!window.msal) p = panel('Microsoft sign-in did not load', 'Check your connection and reload the page.', 'Reload', () => location.reload());
   else if (!L.account) p = inFrame ? panel(CFG.libraryName || 'Library', 'Sign in with your Academy Microsoft account to see the books on your shelves. If no sign-in window appears, open the library in your browser instead.', 'Sign in with Microsoft', signIn, 'Open in browser', () => window.open(siteUrl() + location.search, '_blank')) : panel(CFG.libraryName || 'Library', 'Sign in with your Academy Microsoft account to see the books on your shelves.', 'Sign in with Microsoft', signIn, 'Open a PDF from this device', () => $('file').click());
   else if (L.state === 'pick') p = panel('Choose your library folder', 'Pick a OneDrive folder. Each folder inside it becomes a shelf, and each PDF becomes a book.', 'Choose folder', openPicker);
@@ -974,6 +984,7 @@ function fly(fromEl, toBox, img, reverse) {
 }
 const mb = n => (n / 1048576).toFixed(1) + ' MB';
 async function fetchBook(b, onp) {
+  if (b.link) return fetchLink(b.link, onp);
   const meta = await graph('/drives/' + encodeURIComponent(b.driveId) + '/items/' + encodeURIComponent(b.id) + '?$select=id,size,@microsoft.graph.downloadUrl');
   const url = meta['@microsoft.graph.downloadUrl']; if (!url) throw new Error('OneDrive did not give a download link for this file.');
   const res = await fetch(url); if (!res.ok) throw new Error('The PDF could not be downloaded (' + res.status + ').');
@@ -985,7 +996,9 @@ async function fetchBook(b, onp) {
   return out;
 }
 async function openBook(b, el) {
-  if (L.busy) return; L.busy = true; L.openEl = el; L.openBook = b;
+  if (L.busy) return;
+  if (b.link && !CFG.proxy && sessionStorage.getItem('folio:direct') === 'no') { openViewer(b); return; }
+  L.busy = true; L.openEl = el; L.openBook = b;
   try {
     const flyP = $('flyp'), setP = (m, f) => { $('flym').textContent = m; $('flyb').style.width = Math.round(f * 100) + '%'; };
     S.zoom = 1; const m = measure(b.aspect || 1.414), sr = stage.getBoundingClientRect();
@@ -998,9 +1011,11 @@ async function openBook(b, el) {
       setP('Binding pages', 1);
       return pdfSrc(null, {data, name: b.title, key: 'book:' + b.id, quiet: true});
     })();
+    loading.catch(() => {});
     await fl.done;
     let src;
-    try { src = await loading; } catch (e) { fl.el.remove(); el.style.visibility = ''; $('lib').classList.remove('fade'); flyP.classList.remove('on'); toast(e.message || 'Could not open this book.', null, null, 8000); return; }
+    try { src = await loading; } catch (e) { fl.el.remove(); el.style.visibility = ''; $('lib').classList.remove('fade'); flyP.classList.remove('on'); if (b.link) { openViewer(b); return; } toast(e.message || 'Could not open this book.', null, null, 8000); return; }
+    if (b.link) saveCover(b, src);
     flyP.classList.remove('on');
     let last = 0; try { last = +(store?.getItem('folio:last:' + src.key) || 0); } catch (e) {}
     document.body.classList.remove('lib-on'); $('lib').classList.remove('fade');
@@ -1035,7 +1050,75 @@ $('lib').addEventListener('pointerup', e => { if (!sw) return; const dx = e.clie
 $('lib').addEventListener('pointercancel', () => { sw = null; });
 const libRO = new ResizeObserver(() => { if (document.body.classList.contains('lib-on')) renderShelf(); });
 libRO.observe($('lib'));
+/* --- no-sign-in mode: books listed in books.js by their open share links --- */
+const RAW = window.FOLIO_BOOKS;
+function parseBooks(raw) {
+  let rows = [];
+  if (Array.isArray(raw)) rows = raw;
+  else if (typeof raw === 'string') rows = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')).map(l => { const p = l.split('|').map(x => x.trim()); return p.length >= 3 ? {shelf: p[0], title: p[1], link: p[2], cover: p[3] || ''} : p.length === 2 ? {shelf: '', title: p[0], link: p[1]} : null; }).filter(Boolean);
+  return rows.filter(r => r && /^https:\/\//i.test(r.link || ''));
+}
+const LINKS = parseBooks(RAW);
+const linkMode = LINKS.length > 0 || CFG.mode === 'links';
+function hashId(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return 'l' + (h >>> 0).toString(36); }
+function coverKey(id) { return 'folio:cover:' + id; }
+function loadLinkLibrary() {
+  const cats = [], books = [];
+  for (const r of LINKS) {
+    const shelf = r.shelf || CFG.looseShelfName || 'General', cid = 's-' + shelf.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    if (!cats.some(c => c.id === cid)) cats.push({id: cid, name: shelf});
+    const id = hashId(r.link); let cached = ''; try { cached = store?.getItem(coverKey(id)) || ''; } catch (e) {}
+    let asp = 1.414; try { asp = +(store?.getItem(coverKey(id) + ':a')) || 1.414; } catch (e) {}
+    books.push({id, link: r.link, title: r.title || 'Untitled', cat: cid, thumb: r.cover || cached, aspect: asp, size: 0});
+  }
+  L.cats = cats; L.books = books; L.lib = {name: CFG.libraryName || 'Library'}; L.state = 'ready';
+  if (!known(L.cat) && L.cat !== 'all' && L.cat !== 'reading') L.cat = 'all';
+  renderShelf();
+}
+function directUrl(link) { const u = new URL(link); u.searchParams.set('download', '1'); return u.toString(); }
+async function readStream(res, onp, total) {
+  if (!res.body || !res.body.getReader) return new Uint8Array(await res.arrayBuffer());
+  const rd = res.body.getReader(), parts = []; let got = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; onp(total ? got / total : 0, got); }
+  const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+}
+const isPdfBytes = d => d.length > 4 && d[0] === 0x25 && d[1] === 0x50 && d[2] === 0x44 && d[3] === 0x46;
+async function fetchLink(link, onp) {
+  const tries = [];
+  if (sessionStorage.getItem('folio:direct') !== 'no') tries.push(directUrl(link));
+  if (CFG.proxy) tries.push(CFG.proxy.replace(/\/?$/, '/') + '?url=' + encodeURIComponent(link));
+  for (const url of tries) {
+    const viaProxy = CFG.proxy && url.startsWith(CFG.proxy);
+    try {
+      const res = await fetch(url, {credentials: 'omit'});
+      if (!res.ok) continue;
+      const data = await readStream(res, onp, +res.headers.get('content-length') || 0);
+      if (isPdfBytes(data)) return data;
+    } catch (e) { if (!viaProxy) try { sessionStorage.setItem('folio:direct', 'no'); } catch (x) {} }
+  }
+  const er = new Error('blocked'); er.blocked = true; throw er;
+}
+function viewerUrl(link) { if (CFG.viewer === 'tab') return link; const u = new URL(link); u.searchParams.set('action', 'embedview'); return u.toString(); }
+function openViewer(b) {
+  if (CFG.viewer === 'tab') { window.open(b.link, '_blank', 'noopener'); return; }
+  $('vwt').textContent = b.title; $('vtab').href = b.link; $('vfr').src = viewerUrl(b.link);
+  $('vwr').classList.add('on'); document.title = b.title;
+}
+function closeViewer() { $('vwr').classList.remove('on'); $('vfr').src = 'about:blank'; document.title = CFG.libraryName || 'Folio Library'; }
+$('vback').onclick = closeViewer;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('vwr').classList.contains('on')) closeViewer(); });
+async function saveCover(b, src) {
+  if (b.thumb && !b.thumb.startsWith('data:')) return;
+  try {
+    const cv = document.createElement('canvas'); cv.width = 360; cv.height = Math.round(360 * src.aspect);
+    const pg = await src.doc.getPage(1), v = pg.getViewport({scale: 1}), vp = pg.getViewport({scale: cv.width / v.width});
+    await pg.render({canvasContext: cv.getContext('2d'), viewport: vp}).promise;
+    const url = cv.toDataURL('image/jpeg', .78); b.thumb = url; b.aspect = src.aspect;
+    store?.setItem(coverKey(b.id), url); store?.setItem(coverKey(b.id) + ':a', String(src.aspect));
+  } catch (e) {}
+}
 async function connect() {
+  if (linkMode) { $('refresh').onclick = () => location.reload(); loadLinkLibrary(); return; }
   L.msal = initMsal();
   if (!L.msal) { renderShelf(); return; }
   try {

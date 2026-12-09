@@ -1,5 +1,8 @@
 # NMA Library
 
+**No sign-in mode (current):** books are listed by their open OneDrive links in `books.js`. See [ADD-BOOKS.md](ADD-BOOKS.md). Test a link with `test.html`. Optional page-turn helper: [PAGE-TURN-HELPER.md](PAGE-TURN-HELPER.md).
+
+
 A bookshelf of course books from a OneDrive folder, read with real page turns. Readers sign in with their Academy Microsoft account.
 
 - Setup on GitHub Pages: [GITHUB-PAGES.md](GITHUB-PAGES.md)

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NMA Library: link test</title>
+<style>
+body{margin:0;font:16px/1.5 system-ui,Segoe UI,sans-serif;background:#06213f;color:#fff}
+main{max-width:860px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:24px;margin:0 0 4px}
+p{margin:6px 0}
+.row{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}
+input{flex:1 1 320px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #4d7fb8;background:#0b2d55;color:#fff;font:inherit}
+button{min-height:44px;padding:0 22px;border-radius:999px;border:0;background:#4fb3e8;color:#06213f;font-weight:700;cursor:pointer}
+.card{background:#0b2d55;border:1px solid #1d4b80;border-radius:14px;padding:14px 16px;margin:12px 0}
+.ok{color:#8ee3a5;font-weight:700}.bad{color:#ffb4a8;font-weight:700}.wait{color:#bcd6f2}
+iframe{width:100%;height:70vh;border:0;border-radius:10px;background:#fff;margin-top:8px}
+a{color:#9fd7ff}
+</style>
+</head>
+<body>
+<main>
+<h1>Test a book link</h1>
+<p>Paste the open link of one PDF (Share, "Anyone with the link can view", Copy link). This page checks how the library can show it on this device.</p>
+<div class="row"><input id="u" placeholder="https://nationalmaritimeaacademy-my.sharepoint.com/:b:/g/personal/..." autocomplete="off"><button id="go">Test</button></div>
+<div id="out"></div>
+</main>
+<script src="config.js"></script>
+<script>
+const CFG = window.FOLIO_CONFIG || {}, out = document.getElementById('out');
+function card(html) { const d = document.createElement('div'); d.className = 'card'; d.innerHTML = html; out.append(d); return d; }
+const esc = t => t.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+async function tryFetch(url) {
+  try {
+    const r = await fetch(url, {credentials: 'omit'});
+    if (!r.ok) return {res: 'status', code: r.status};
+    const b = new Uint8Array(await r.arrayBuffer());
+    const pdf = b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46;
+    return {res: pdf ? 'pdf' : 'notpdf', size: b.length};
+  } catch (e) { return {res: 'blocked'}; }
+}
+document.getElementById('go').onclick = async () => {
+  out.innerHTML = '';
+  let link = document.getElementById('u').value.trim(), u;
+  try { u = new URL(link); } catch (e) { card('<span class="bad">That is not a web link.</span> Copy the whole link from OneDrive and paste it again.'); return; }
+  const d = new URL(u); d.searchParams.set('download', '1');
+  const c1 = card('<b>1. Page-turn reader, straight from the link</b><p class="wait">Checking…</p>');
+  const r1 = await tryFetch(d.toString());
+  const msg = {
+    pdf: '<p class="ok">Works.</p><p>This book will open with the page-turn on this device. Add it to books.js as it is.</p>',
+    notpdf: '<p class="bad">Microsoft sent a sign-in page, not the PDF.</p><p>The link is probably limited to people in the Academy. In OneDrive choose Share, then Settings, then "Anyone with the link", then copy the link again. If that option is missing, the Academy has turned off open links.</p>',
+    status: '<p class="bad">Microsoft answered with error ' + r1.code + '.</p><p>The link may be wrong, expired or turned off.</p>',
+    blocked: '<p class="bad">Blocked by Microsoft for other websites.</p><p>Books will still open, in the OneDrive viewer (see 3). For the page-turn, set up the free helper in PAGE-TURN-HELPER.md.</p>'
+  }[r1.res];
+  c1.querySelector('p').outerHTML = msg;
+  if (CFG.proxy) {
+    const c2 = card('<b>2. Page-turn reader, through your helper</b><p class="wait">Checking…</p>');
+    const r2 = await tryFetch(CFG.proxy.replace(/\/?$/, '/') + '?url=' + encodeURIComponent(link));
+    c2.querySelector('p').outerHTML = r2.res === 'pdf' ? '<p class="ok">Works.</p><p>Books will open with the page-turn through your helper.</p>' : '<p class="bad">The helper did not return the PDF (' + r2.res + (r2.code ? ' ' + r2.code : '') + ').</p><p>Check the helper address in config.js and the two settings at the top of the helper.</p>';
+  } else card('<b>2. Page-turn helper</b><p>Not set up (optional).</p>');
+  const v = new URL(u); v.searchParams.set('action', 'embedview');
+  card('<b>3. OneDrive viewer inside the library</b><p>Can you see your book in the box below? If yes, keep <code>viewer: "embed"</code> in config.js. If the box is blank or says it refused to connect, change it to <code>viewer: "tab"</code> so books open in a new tab instead. <a href="' + esc(link) + '" target="_blank" rel="noopener">Open the link in a new tab</a></p><iframe src="' + esc(v.toString()) + '" title="Preview"></iframe>');
+};
+</script>
+</body>
+</html>
