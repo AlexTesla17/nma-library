@@ -16,7 +16,7 @@ What you get: every subfolder of **NMA Library** becomes a shelf, every PDF beco
 7. Reload the library. Your shelves appear.
 
 ## Good to know
-- The folder link is written inside the helper (`FOLDER_LINK` at the top). If you ever make a new link, paste it there and click Deploy again.
+- The folder link lives in `config.js` (`folderLink`). If you ever make a new link, change it there; the helper needs no redeploy.
 - Turning off the folder's open link in OneDrive stops the helper straight away.
 - Anyone with the folder link, or the helper's address, can read the books. That's the same as handing out the folder link.
 - Single-book links in `books.js` still work alongside the folder.
