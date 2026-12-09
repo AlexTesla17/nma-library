@@ -7,6 +7,8 @@ window.FOLIO_CONFIG = {
   // Address of your free Cloudflare helper (see FOLDER-HELPER.md), e.g. "https://nma-library.yourname.workers.dev".
   // With it, every subfolder of your shared NMA Library folder becomes a shelf automatically.
   helper: "https://nma-library-helper.stuart-weir.workers.dev",
+  // Your NMA Library folder's "Anyone with the link" link. Change it here if you ever make a new one.
+  folderLink: "https://nationalmaritimeaacademy-my.sharepoint.com/:f:/g/personal/stuart_weir_nma_edu_sa/IgAjOZ01I7KaSq2apcV6fLD-AQvfizOCpn8Nb9R-M5iZAhE?e=P3HB5C",
 
   libraryName: "NMA Library",
   headerLabel: "Library",

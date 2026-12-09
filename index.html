@@ -986,7 +986,7 @@ const mb = n => (n / 1048576).toFixed(1) + ' MB';
 async function fetchBook(b, onp) {
   if (b.link) return fetchLink(b.link, onp);
   if (b.path) {
-    const res = await fetch(HELPER + '/file?path=' + encodeURIComponent(b.path), {credentials: 'omit'});
+    const res = await fetch(HELPER + '/file?path=' + encodeURIComponent(b.path) + SHARE, {credentials: 'omit'});
     if (!res.ok) throw new Error('The book could not be downloaded from OneDrive (' + res.status + '). Try again in a moment.');
     const data = await readStream(res, onp, +res.headers.get('content-length') || b.size || 0);
     if (!isPdfBytes(data)) throw new Error('OneDrive did not send a PDF for this book.');
@@ -1067,6 +1067,7 @@ function parseBooks(raw) {
 }
 const LINKS = parseBooks(RAW);
 const HELPER = (CFG.helper || CFG.proxy || '').replace(/\/+$/, '');
+const SHARE = CFG.folderLink ? '&share=' + encodeURIComponent(CFG.folderLink) : '';
 const linkMode = LINKS.length > 0 || CFG.mode === 'links' || !!HELPER;
 function hashId(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return 'l' + (h >>> 0).toString(36); }
 function coverKey(id) { return 'folio:cover:' + id; }
@@ -1079,12 +1080,12 @@ async function loadLinkLibrary() {
   if (HELPER) {
     L.state = 'loading'; renderShelf();
     try {
-      const r = await fetch(HELPER + '/list', {credentials: 'omit'});
+      const r = await fetch(HELPER + '/list?' + SHARE.slice(1), {credentials: 'omit'});
       const j = await r.json(); if (!r.ok || j.error) throw new Error(j.error || ('Helper answered ' + r.status));
       L.lib = {name: j.name || CFG.libraryName};
       for (const sh of j.shelves || []) {
         const cid = addCat(sh.name || CFG.looseShelfName || 'General');
-        for (const bk of sh.books || []) { const id = hashId(bk.path), cc = cachedCover(id); books.push({id, path: bk.path, title: bk.title, cat: cid, size: bk.size || 0, thumb: cc.c || HELPER + '/thumb?path=' + encodeURIComponent(bk.path), aspect: cc.a}); }
+        for (const bk of sh.books || []) { const id = hashId(bk.path), cc = cachedCover(id); books.push({id, path: bk.path, title: bk.title, cat: cid, size: bk.size || 0, thumb: cc.c || HELPER + '/thumb?path=' + encodeURIComponent(bk.path) + SHARE, aspect: cc.a}); }
       }
     } catch (e) { L.err = 'The library folder could not be read: ' + (e.message || 'the helper did not answer') + '. Open your helper address with /check on the end to see why.'; }
   }

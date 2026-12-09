@@ -5,11 +5,18 @@
 
 const SITE = "https://alextesla17.github.io";                       // your library's address (no path)
 const ONEDRIVE = "nationalmaritimeaacademy-my.sharepoint.com";      // your OneDrive address
-const FOLDER_LINK = "https://nationalmaritimeaacademy-my.sharepoint.com/:f:/g/personal/stuart_weir_nma_edu_sa/IgAjOZ01I7KaSq2apcV6fLD-ARf83hrG7m8k1eUqZv6DvPI?e=Tvct0N";
+const FOLDER_LINK = "https://nationalmaritimeaacademy-my.sharepoint.com/:f:/g/personal/stuart_weir_nma_edu_sa/IgAjOZ01I7KaSq2apcV6fLD-AQvfizOCpn8Nb9R-M5iZAhE?e=P3HB5C";
 
 const cors = {"Access-Control-Allow-Origin": SITE, "Access-Control-Expose-Headers": "Content-Length", "Vary": "Origin"};
 const json = (o, status = 200) => new Response(JSON.stringify(o), {status, headers: {...cors, "Content-Type": "application/json", "Cache-Control": "no-store"}});
-let SESSION = null; // {cookies, site, folder, digest, at}
+const SESSIONS = new Map(); // folder link -> {cookies, site, folder, digest, at}
+// The library can also send the folder link (config.js folderLink), so a new link needs no redeploy.
+function pickLink(u) {
+  const raw = u.searchParams.get("share"); if (!raw) return FOLDER_LINK;
+  let x; try { x = new URL(raw); } catch (e) { throw new Error("The folder link is not a web link."); }
+  if (x.protocol !== "https:" || x.hostname !== ONEDRIVE) throw new Error("Only links from " + ONEDRIVE + " are allowed.");
+  return x.toString();
+}
 
 function addCookies(jar, res) {
   const list = res.headers.getAll ? res.headers.getAll("Set-Cookie") : (res.headers.get("Set-Cookie") || "").split(/,(?=\s*[\w.-]+=)/);
@@ -18,9 +25,9 @@ function addCookies(jar, res) {
 const ck = s => s.cookies.join("; ");
 
 // Open the share link like a browser would, keeping Microsoft's guest cookies, and find the folder path.
-async function openSession(log) {
-  if (SESSION && Date.now() - SESSION.at < 10 * 60 * 1000) return SESSION;
-  const jar = []; let url = FOLDER_LINK, res, seen = [];
+async function openSession(share, log) {
+  const old = SESSIONS.get(share); if (old && Date.now() - old.at < 10 * 60 * 1000) return old;
+  const jar = []; let url = share, res, seen = [];
   for (let i = 0; i < 8; i++) {
     res = await fetch(url, {redirect: "manual", headers: {Cookie: jar.join("; "), "User-Agent": "Mozilla/5.0 NMA-Library-Helper"}});
     addCookies(jar, res); seen.push(res.status + " " + new URL(url).pathname.slice(0, 80));
@@ -41,7 +48,7 @@ async function openSession(log) {
   const m = folder.match(/^(\/personal\/[^/]+)/i); if (!m) throw new Error("Unexpected folder path: " + folder);
   const s = {cookies: jar, site: "https://" + ONEDRIVE + m[1], folder, digest: "", at: Date.now()};
   log && log.push({step: "folder", folder});
-  SESSION = s; return s;
+  SESSIONS.set(share, s); return s;
 }
 const q = t => t.replace(/'/g, "''");
 
@@ -75,8 +82,8 @@ async function listFolder(s, path, log) {
 }
 const pdfs = fs => fs.filter(f => /\.pdf$/i.test(f.name)).map(f => ({title: f.name.replace(/\.pdf$/i, "").replace(/_+/g, " "), path: f.path, size: f.size}));
 
-async function library(log) {
-  const s = await openSession(log);
+async function library(share, log) {
+  const s = await openSession(share, log);
   const top = await listFolder(s, s.folder, log);
   const shelves = [];
   const loose = pdfs(top.files); if (loose.length) shelves.push({name: "", books: loose});
@@ -86,8 +93,8 @@ async function library(log) {
   return {name: s.folder.split("/").pop(), shelves};
 }
 
-async function file(path, kind) {
-  const s = await openSession();
+async function file(share, path, kind) {
+  const s = await openSession(share);
   if (!path.startsWith(s.folder + "/") || path.includes("/../")) return new Response("Not in the library folder", {status: 403, headers: cors});
   if (kind === "thumb") {
     const r = await fetch(s.site + "/_layouts/15/getpreview.ashx?path=" + encodeURIComponent("https://" + ONEDRIVE + path) + "&resolution=3", {headers: {Cookie: ck(s)}});
@@ -105,7 +112,7 @@ async function file(path, kind) {
       return new Response(r.body, {headers: h});
     }
   }
-  SESSION = null;
+  SESSIONS.delete(share);
   return new Response("Could not download this book", {status: 502, headers: cors});
 }
 
@@ -132,13 +139,15 @@ export default {
   async fetch(request) {
     if (request.method === "OPTIONS") return new Response(null, {headers: {...cors, "Access-Control-Allow-Methods": "GET"}});
     const u = new URL(request.url);
+    let share = FOLDER_LINK;
     try {
-      if (u.pathname === "/list") return json(await library());
-      if (u.pathname === "/file") return await file(u.searchParams.get("path") || "", "pdf");
+      share = pickLink(u);
+      if (u.pathname === "/list") return json(await library(share));
+      if (u.pathname === "/file") return await file(share, u.searchParams.get("path") || "", "pdf");
       if (u.pathname === "/link") return await link(u.searchParams.get("url") || "");
-      if (u.pathname === "/thumb") return await file(u.searchParams.get("path") || "", "thumb");
-      if (u.pathname === "/check") { SESSION = null; const log = []; try { const lib = await library(log); return json({ok: true, shelves: lib.shelves.map(s => (s.name || "(top folder)") + ": " + s.books.length + " PDFs"), log}); } catch (e) { return json({ok: false, error: e.message, log}); } }
+      if (u.pathname === "/thumb") return await file(share, u.searchParams.get("path") || "", "thumb");
+      if (u.pathname === "/check") { SESSIONS.delete(share); const log = []; try { const lib = await library(share, log); return json({ok: true, shelves: lib.shelves.map(s => (s.name || "(top folder)") + ": " + s.books.length + " PDFs"), log}); } catch (e) { return json({ok: false, error: e.message, log}); } }
       return new Response("NMA Library helper is running. Open /check to test it.", {headers: {...cors, "Content-Type": "text/plain"}});
-    } catch (e) { SESSION = null; return json({error: e.message}, 502); }
+    } catch (e) { SESSIONS.delete(share); return json({error: e.message}, 502); }
   }
 };
