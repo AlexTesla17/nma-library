@@ -27,7 +27,9 @@ Open `https://alextesla17.github.io/nma-library/test.html`, paste the link and p
    Shelf name, then the book title, then the link, separated by `|`.
 3. Click **Commit changes**. The site updates in about a minute.
 
-You can also send the lines (or just shelf + link for each book) to Claude, and it adds them for you.
+You can also send the lines to Claude and it adds them for you.
+
+Easier: set up the folder helper ([FOLDER-HELPER.md](FOLDER-HELPER.md)). After that, you just drop PDFs into the OneDrive subfolders and don't need any links.
 
 ## Covers
 The first time a book opens with the page-turn, its real front cover is saved on that device. Until then, the shelf shows a navy cover with the title. To show real covers for everyone, add a fourth part with a link to a cover image: `Shelf | Title | link | cover-image-link`.

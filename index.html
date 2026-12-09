@@ -268,7 +268,7 @@ body{font-family:Inter,"Instrument Sans",system-ui,sans-serif}
 @media(max-width:600px){.brand img{height:28px}.brand span{display:none}}
 .lctl input[type=search],.pg input,.dlg input,.dlg select,#plist button{background:#061a35}
 .ib[aria-pressed=true]{background:#29a8e026;color:var(--acc)}
-.bk.plain .cname{font-size:13px;overflow-wrap:anywhere}
+.bk.plain .cname{font-size:13px;overflow-wrap:break-word;hyphens:auto}
 input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--acc) var(--p,0%),#26436e var(--p,0%))}
 .panel{background:#0a2148}
 @media(max-height:520px){.bar{padding-top:max(4px,env(safe-area-inset-top));padding-bottom:4px}.brand{font-size:20px}.open,.back,.lbtn,.lctl input[type=search]{height:36px}.seg button{height:28px}.tools{padding-top:2px;padding-bottom:max(2px,env(safe-area-inset-bottom))}.ib{height:40px}.note{display:none}.host{padding:8px}.lib{padding-top:8px}.tabs{margin-bottom:6px}.tab{height:34px}.phead{margin-bottom:4px}.plaque{font-size:16px;padding:3px 14px}body.lib-on .bar{flex-wrap:nowrap}body.lib-on .lctl{order:0;flex-basis:auto}.seg span{display:none}}
@@ -881,7 +881,7 @@ function renderShelf() {
     for (const it of r) {
       const b = it.b, el = document.createElement('button'); el.className = 'bk'; el.style.width = it.w + 'px'; el.style.height = bh + 'px'; el.dataset.id = b.id;
       el.setAttribute('aria-label', 'Open ' + b.title);
-      if (b.thumb) { const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.src = b.thumb; im.onerror = () => { im.remove(); el.classList.add('plain'); }; el.append(im); }
+      if (b.thumb) { const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.src = b.thumb; im.onerror = () => { im.remove(); el.classList.add('plain'); b.thumb = ''; }; el.append(im); }
       else el.classList.add('plain');
       const nm = document.createElement('span'); nm.className = 'cname'; nm.textContent = b.title; el.append(nm);
       const tt = document.createElement('span'); tt.className = 'ttl'; tt.textContent = b.title; el.append(tt);
@@ -894,7 +894,7 @@ function renderShelf() {
   // state panels sit over the empty shelves
   const old = lib.querySelector('.panel'); if (old) old.remove();
   let p = null;
-  if (linkMode) { if (!L.books.length) p = panel('No books on the shelves yet', 'Add each book\'s open OneDrive link to books.js on GitHub (ADD-BOOKS.md shows how). They appear here a minute after you save.'); else if (!list.length && q) p = panel('No books match "' + L.q.trim() + '"', 'Try another word, or look on All books.', 'Clear search', () => { $('lq').value = ''; L.q = ''; renderShelf(); }); }
+  if (linkMode) { if (L.state === 'loading') p = panel('Fetching your shelves', 'Reading the library folder from OneDrive.'); else if (L.state === 'error') p = panel('The library could not open', L.err, 'Try again', loadLinkLibrary); else if (!L.books.length) p = panel('No books on the shelves yet', 'Add each book\'s open OneDrive link to books.js on GitHub (ADD-BOOKS.md shows how). They appear here a minute after you save.'); else if (!list.length && q) p = panel('No books match "' + L.q.trim() + '"', 'Try another word, or look on All books.', 'Clear search', () => { $('lq').value = ''; L.q = ''; renderShelf(); }); }
   else if (!CFG.clientId) { p = panel('One step before your library opens', 'Add the Microsoft app ID to config.js (see GITHUB-PAGES.md). When you register the app, use this exact address as the redirect URI: ' + siteUrl(), 'Copy this address', async () => { try { await navigator.clipboard.writeText(siteUrl()); toast('Address copied.'); } catch (e) { toast(siteUrl(), null, null, 12000); } }, 'Open a PDF from this device', () => $('file').click()); }
   else if (!window.msal) p = panel('Microsoft sign-in did not load', 'Check your connection and reload the page.', 'Reload', () => location.reload());
   else if (!L.account) p = inFrame ? panel(CFG.libraryName || 'Library', 'Sign in with your Academy Microsoft account to see the books on your shelves. If no sign-in window appears, open the library in your browser instead.', 'Sign in with Microsoft', signIn, 'Open in browser', () => window.open(siteUrl() + location.search, '_blank')) : panel(CFG.libraryName || 'Library', 'Sign in with your Academy Microsoft account to see the books on your shelves.', 'Sign in with Microsoft', signIn, 'Open a PDF from this device', () => $('file').click());
@@ -985,6 +985,13 @@ function fly(fromEl, toBox, img, reverse) {
 const mb = n => (n / 1048576).toFixed(1) + ' MB';
 async function fetchBook(b, onp) {
   if (b.link) return fetchLink(b.link, onp);
+  if (b.path) {
+    const res = await fetch(HELPER + '/file?path=' + encodeURIComponent(b.path), {credentials: 'omit'});
+    if (!res.ok) throw new Error('The book could not be downloaded from OneDrive (' + res.status + '). Try again in a moment.');
+    const data = await readStream(res, onp, +res.headers.get('content-length') || b.size || 0);
+    if (!isPdfBytes(data)) throw new Error('OneDrive did not send a PDF for this book.');
+    return data;
+  }
   const meta = await graph('/drives/' + encodeURIComponent(b.driveId) + '/items/' + encodeURIComponent(b.id) + '?$select=id,size,@microsoft.graph.downloadUrl');
   const url = meta['@microsoft.graph.downloadUrl']; if (!url) throw new Error('OneDrive did not give a download link for this file.');
   const res = await fetch(url); if (!res.ok) throw new Error('The PDF could not be downloaded (' + res.status + ').');
@@ -997,7 +1004,7 @@ async function fetchBook(b, onp) {
 }
 async function openBook(b, el) {
   if (L.busy) return;
-  if (b.link && !CFG.proxy && sessionStorage.getItem('folio:direct') === 'no') { openViewer(b); return; }
+  if (b.link && !HELPER && sessionStorage.getItem('folio:direct') === 'no') { openViewer(b); return; }
   L.busy = true; L.openEl = el; L.openBook = b;
   try {
     const flyP = $('flyp'), setP = (m, f) => { $('flym').textContent = m; $('flyb').style.width = Math.round(f * 100) + '%'; };
@@ -1015,7 +1022,7 @@ async function openBook(b, el) {
     await fl.done;
     let src;
     try { src = await loading; } catch (e) { fl.el.remove(); el.style.visibility = ''; $('lib').classList.remove('fade'); flyP.classList.remove('on'); if (b.link) { openViewer(b); return; } toast(e.message || 'Could not open this book.', null, null, 8000); return; }
-    if (b.link) saveCover(b, src);
+    if (b.link || b.path) saveCover(b, src);
     flyP.classList.remove('on');
     let last = 0; try { last = +(store?.getItem('folio:last:' + src.key) || 0); } catch (e) {}
     document.body.classList.remove('lib-on'); $('lib').classList.remove('fade');
@@ -1059,21 +1066,38 @@ function parseBooks(raw) {
   return rows.filter(r => r && /^https:\/\//i.test(r.link || ''));
 }
 const LINKS = parseBooks(RAW);
-const linkMode = LINKS.length > 0 || CFG.mode === 'links';
+const HELPER = (CFG.helper || CFG.proxy || '').replace(/\/+$/, '');
+const linkMode = LINKS.length > 0 || CFG.mode === 'links' || !!HELPER;
 function hashId(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return 'l' + (h >>> 0).toString(36); }
 function coverKey(id) { return 'folio:cover:' + id; }
-function loadLinkLibrary() {
+function shelfId(name) { return 's-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-'); }
+function cachedCover(id) { let c = '', a = 1.414; try { c = store?.getItem(coverKey(id)) || ''; a = +(store?.getItem(coverKey(id) + ':a')) || 1.414; } catch (e) {} return {c, a}; }
+async function loadLinkLibrary() {
   const cats = [], books = [];
-  for (const r of LINKS) {
-    const shelf = r.shelf || CFG.looseShelfName || 'General', cid = 's-' + shelf.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    if (!cats.some(c => c.id === cid)) cats.push({id: cid, name: shelf});
-    const id = hashId(r.link); let cached = ''; try { cached = store?.getItem(coverKey(id)) || ''; } catch (e) {}
-    let asp = 1.414; try { asp = +(store?.getItem(coverKey(id) + ':a')) || 1.414; } catch (e) {}
-    books.push({id, link: r.link, title: r.title || 'Untitled', cat: cid, thumb: r.cover || cached, aspect: asp, size: 0});
+  const addCat = name => { const cid = shelfId(name); if (!cats.some(c => c.id === cid)) cats.push({id: cid, name}); return cid; };
+  L.err = '';
+  if (HELPER) {
+    L.state = 'loading'; renderShelf();
+    try {
+      const r = await fetch(HELPER + '/list', {credentials: 'omit'});
+      const j = await r.json(); if (!r.ok || j.error) throw new Error(j.error || ('Helper answered ' + r.status));
+      L.lib = {name: j.name || CFG.libraryName};
+      for (const sh of j.shelves || []) {
+        const cid = addCat(sh.name || CFG.looseShelfName || 'General');
+        for (const bk of sh.books || []) { const id = hashId(bk.path), cc = cachedCover(id); books.push({id, path: bk.path, title: bk.title, cat: cid, size: bk.size || 0, thumb: cc.c || HELPER + '/thumb?path=' + encodeURIComponent(bk.path), aspect: cc.a}); }
+      }
+    } catch (e) { L.err = 'The library folder could not be read: ' + (e.message || 'the helper did not answer') + '. Open your helper address with /check on the end to see why.'; }
   }
-  L.cats = cats; L.books = books; L.lib = {name: CFG.libraryName || 'Library'}; L.state = 'ready';
+  for (const r of LINKS) {
+    const cid = addCat(r.shelf || CFG.looseShelfName || 'General');
+    const id = hashId(r.link), cc = cachedCover(id);
+    books.push({id, link: r.link, title: r.title || 'Untitled', cat: cid, thumb: r.cover || cc.c, aspect: cc.a, size: 0});
+  }
+  L.cats = cats; L.books = books; if (!L.lib) L.lib = {name: CFG.libraryName || 'Library'};
+  L.state = L.err && !books.length ? 'error' : 'ready';
   if (!known(L.cat) && L.cat !== 'all' && L.cat !== 'reading') L.cat = 'all';
   renderShelf();
+  if (L.err && books.length) toast(L.err, null, null, 10000);
 }
 function directUrl(link) { const u = new URL(link); u.searchParams.set('download', '1'); return u.toString(); }
 async function readStream(res, onp, total) {
@@ -1086,9 +1110,9 @@ const isPdfBytes = d => d.length > 4 && d[0] === 0x25 && d[1] === 0x50 && d[2] =
 async function fetchLink(link, onp) {
   const tries = [];
   if (sessionStorage.getItem('folio:direct') !== 'no') tries.push(directUrl(link));
-  if (CFG.proxy) tries.push(CFG.proxy.replace(/\/?$/, '/') + '?url=' + encodeURIComponent(link));
+  if (HELPER) tries.push(HELPER + '/link?url=' + encodeURIComponent(link));
   for (const url of tries) {
-    const viaProxy = CFG.proxy && url.startsWith(CFG.proxy);
+    const viaProxy = HELPER && url.startsWith(HELPER);
     try {
       const res = await fetch(url, {credentials: 'omit'});
       if (!res.ok) continue;
@@ -1108,7 +1132,7 @@ function closeViewer() { $('vwr').classList.remove('on'); $('vfr').src = 'about:
 $('vback').onclick = closeViewer;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('vwr').classList.contains('on')) closeViewer(); });
 async function saveCover(b, src) {
-  if (b.thumb && !b.thumb.startsWith('data:')) return;
+  if (b.thumb && !b.thumb.startsWith('data:') && !(HELPER && b.thumb.startsWith(HELPER))) return;
   try {
     const cv = document.createElement('canvas'); cv.width = 360; cv.height = Math.round(360 * src.aspect);
     const pg = await src.doc.getPage(1), v = pg.getViewport({scale: 1}), vp = pg.getViewport({scale: cv.width / v.width});
@@ -1118,7 +1142,7 @@ async function saveCover(b, src) {
   } catch (e) {}
 }
 async function connect() {
-  if (linkMode) { $('refresh').onclick = () => location.reload(); loadLinkLibrary(); return; }
+  if (linkMode) { $('refresh').onclick = loadLinkLibrary; loadLinkLibrary(); return; }
   L.msal = initMsal();
   if (!L.msal) { renderShelf(); return; }
   try {

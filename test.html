@@ -27,7 +27,7 @@ a{color:#9fd7ff}
 </main>
 <script src="config.js"></script>
 <script>
-const CFG = window.FOLIO_CONFIG || {}, out = document.getElementById('out');
+const CFG = window.FOLIO_CONFIG || {}, HELPER = (CFG.helper || CFG.proxy || '').replace(/\/+$/, ''), out = document.getElementById('out');
 function card(html) { const d = document.createElement('div'); d.className = 'card'; d.innerHTML = html; out.append(d); return d; }
 const esc = t => t.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 async function tryFetch(url) {
@@ -50,13 +50,13 @@ document.getElementById('go').onclick = async () => {
     pdf: '<p class="ok">Works.</p><p>This book will open with the page-turn on this device. Add it to books.js as it is.</p>',
     notpdf: '<p class="bad">Microsoft sent a sign-in page, not the PDF.</p><p>The link is probably limited to people in the Academy. In OneDrive choose Share, then Settings, then "Anyone with the link", then copy the link again. If that option is missing, the Academy has turned off open links.</p>',
     status: '<p class="bad">Microsoft answered with error ' + r1.code + '.</p><p>The link may be wrong, expired or turned off.</p>',
-    blocked: '<p class="bad">Blocked by Microsoft for other websites.</p><p>Books will still open, in the OneDrive viewer (see 3). For the page-turn, set up the free helper in PAGE-TURN-HELPER.md.</p>'
+    blocked: '<p class="bad">Blocked by Microsoft for other websites.</p><p>Books will still open, in the OneDrive viewer (see 3). For the page-turn, set up the free helper in FOLDER-HELPER.md.</p>'
   }[r1.res];
   c1.querySelector('p').outerHTML = msg;
-  if (CFG.proxy) {
+  if (HELPER) {
     const c2 = card('<b>2. Page-turn reader, through your helper</b><p class="wait">Checking…</p>');
-    const r2 = await tryFetch(CFG.proxy.replace(/\/?$/, '/') + '?url=' + encodeURIComponent(link));
-    c2.querySelector('p').outerHTML = r2.res === 'pdf' ? '<p class="ok">Works.</p><p>Books will open with the page-turn through your helper.</p>' : '<p class="bad">The helper did not return the PDF (' + r2.res + (r2.code ? ' ' + r2.code : '') + ').</p><p>Check the helper address in config.js and the two settings at the top of the helper.</p>';
+    const r2 = await tryFetch(HELPER + '/link?url=' + encodeURIComponent(link));
+    c2.querySelector('p').outerHTML = r2.res === 'pdf' ? '<p class="ok">Works.</p><p>Books will open with the page-turn through your helper.</p>' : '<p class="bad">The helper did not return the PDF (' + r2.res + (r2.code ? ' ' + r2.code : '') + ').</p><p>Check the helper address in config.js, and open it with /check on the end.</p>';
   } else card('<b>2. Page-turn helper</b><p>Not set up (optional).</p>');
   const v = new URL(u); v.searchParams.set('action', 'embedview');
   card('<b>3. OneDrive viewer inside the library</b><p>Can you see your book in the box below? If yes, keep <code>viewer: "embed"</code> in config.js. If the box is blank or says it refused to connect, change it to <code>viewer: "tab"</code> so books open in a new tab instead. <a href="' + esc(link) + '" target="_blank" rel="noopener">Open the link in a new tab</a></p><iframe src="' + esc(v.toString()) + '" title="Preview"></iframe>');

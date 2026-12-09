@@ -4,8 +4,9 @@ window.FOLIO_CONFIG = {
   // How a book opens if the page-turn reader can't load it straight from the link:
   // "embed" shows the OneDrive viewer inside the library, "tab" opens it in a new tab.
   viewer: "embed",
-  // Optional: address of your Cloudflare helper (see PAGE-TURN-HELPER.md). Leave "" if unused.
-  proxy: "",
+  // Address of your free Cloudflare helper (see FOLDER-HELPER.md), e.g. "https://nma-library.yourname.workers.dev".
+  // With it, every subfolder of your shared NMA Library folder becomes a shelf automatically.
+  helper: "",
 
   libraryName: "NMA Library",
   headerLabel: "Library",
