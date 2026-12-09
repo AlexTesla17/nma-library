@@ -6,7 +6,7 @@ window.FOLIO_CONFIG = {
   viewer: "embed",
   // Address of your free Cloudflare helper (see FOLDER-HELPER.md), e.g. "https://nma-library.yourname.workers.dev".
   // With it, every subfolder of your shared NMA Library folder becomes a shelf automatically.
-  helper: "",
+  helper: "https://nma-library-helper.stuart-weir.workers.dev",
 
   libraryName: "NMA Library",
   headerLabel: "Library",

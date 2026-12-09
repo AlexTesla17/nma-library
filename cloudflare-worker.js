@@ -27,7 +27,7 @@ async function openSession(log) {
     const loc = res.headers.get("Location");
     if (res.status >= 300 && res.status < 400 && loc) {
       const next = new URL(loc, url);
-      if (next.hostname !== ONEDRIVE) throw new Error("Microsoft sent the helper to a sign-in page (" + next.hostname + "). The folder link is probably not set to Anyone with the link.");
+      if (next.hostname !== ONEDRIVE) { log && log.push({step: "open link", hops: seen.concat("-> " + next.hostname + next.pathname.slice(0, 60))}); throw new Error("Microsoft sent the helper to a sign-in page (" + next.hostname + "). The folder link is probably not set to Anyone with the link."); }
       url = next.toString(); continue;
     }
     break;
