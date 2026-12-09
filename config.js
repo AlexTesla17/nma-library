@@ -2,10 +2,10 @@
 window.FOLIO_CONFIG = {
   // Required: the "Application (client) ID" of the app you registered in Microsoft Entra.
   // Looks like 1a2b3c4d-1111-2222-3333-444455556666
-  clientId: "",
+  clientId: "d788787d-0f32-4634-ac35-d5d1b51f6678",
   // Best: your organisation's tenant ID (Entra admin centre > Overview), so only Academy
   // accounts can sign in. "organizations" allows any work or school account.
-  tenant: "nma.edu.sa",
+  tenant: "b653a4fc-fc6e-4ac5-94bc-06a69b47c68d",
   // Name shown on the sign-in screen and browser tab.
   libraryName: "NMA Library",
   // Text beside the logo in the top bar, and the logo file (white, on a navy bar).

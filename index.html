@@ -887,7 +887,7 @@ function renderShelf() {
   let p = null;
   if (!CFG.clientId) { p = panel('One step before your library opens', 'Add the Microsoft app ID to config.js (see GITHUB-PAGES.md). When you register the app, use this exact address as the redirect URI: ' + siteUrl(), 'Copy this address', async () => { try { await navigator.clipboard.writeText(siteUrl()); toast('Address copied.'); } catch (e) { toast(siteUrl(), null, null, 12000); } }, 'Open a PDF from this device', () => $('file').click()); }
   else if (!window.msal) p = panel('Microsoft sign-in did not load', 'Check your connection and reload the page.', 'Reload', () => location.reload());
-  else if (!L.account) p = panel(CFG.libraryName || 'Library', 'Sign in with your Microsoft account to see the books on your shelves.', 'Sign in with Microsoft', signIn, 'Open a PDF from this device', () => $('file').click());
+  else if (!L.account) p = inFrame ? panel(CFG.libraryName || 'Library', 'Sign in with your Academy Microsoft account to see the books on your shelves. If no sign-in window appears, open the library in your browser instead.', 'Sign in with Microsoft', signIn, 'Open in browser', () => window.open(siteUrl() + location.search, '_blank')) : panel(CFG.libraryName || 'Library', 'Sign in with your Academy Microsoft account to see the books on your shelves.', 'Sign in with Microsoft', signIn, 'Open a PDF from this device', () => $('file').click());
   else if (L.state === 'pick') p = panel('Choose your library folder', 'Pick a OneDrive folder. Each folder inside it becomes a shelf, and each PDF becomes a book.', 'Choose folder', openPicker);
   else if (L.state === 'loading') p = panel('Fetching your shelves', 'Reading ' + (L.lib?.name || 'the folder') + ' from OneDrive.');
   else if (L.state === 'error') p = panel('The library could not open', L.err, 'Try again', loadLibrary, 'Choose another folder', openPicker);
@@ -1045,7 +1045,6 @@ async function connect() {
     const pend = store?.getItem('folio:pendingLib'); if (pend && !L.lib) { const i = pend.indexOf('!'); L.lib = {driveId: pend.slice(0, i), itemId: pend.slice(i + 1), name: ''}; }
     store?.removeItem('folio:pendingLib');
     if (r && qp) history.replaceState(null, '', location.pathname + '?lib=' + qp);
-    if (location.hash && /code=|error=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
   } catch (e) { toast('Sign-in problem: ' + (e.errorMessage || e.message || 'try again.'), null, null, 8000); }
   if (L.account) await loadLibrary(); else renderShelf();
 }
